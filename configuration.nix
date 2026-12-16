@@ -2,18 +2,18 @@
 # your system.  Help is available in the configuration.nix(5) man page
 # and in the NixOS manual (accessible by running ‘nixos-help’).
 
-{ config, pkgs, ... }:
+{ config, pkgs, inputs, ... }:
 
 {
   nixpkgs.overlays = [
-      (builtins.getFlake "github:m15a/flake-awesome-neovim-plugins").overlays.default
-      (builtins.getFlake "github:osipog/nix-firefox-addons").overlays.default
+      inputs.awesome-neovim-plugins.overlays.default
+      inputs.firefox-addons.overlays.default
   ];
 
   imports =
     [ # Include the results of the hardware scan.
-      /etc/nixos/hardware-configuration.nix
-      <home-manager/nixos>
+      ./hardware-configuration.nix
+      inputs.home-manager.nixosModules.home-manager
     ];
 
   nix.extraOptions = ''
@@ -115,6 +115,10 @@
     #media-session.enable = true;
   };
 
+  # Required for Noctalia
+  services.power-profiles-daemon.enable = true;
+  services.upower.enable = true;
+
   # Enable touchpad support (enabled default in most desktopManager).
   # services.xserver.libinput.enable = true;
 
@@ -142,6 +146,12 @@
   # Allow unfree packages
   nixpkgs.config.allowUnfree = true;
 
+  # Nerd fonts used by home-manager config (kitty, etc.)
+  fonts.packages = with pkgs; [
+    nerd-fonts.iosevka
+    nerd-fonts.go-mono
+  ];
+
   # List packages installed in system profile. To search, run:
   # $ nix search wget
   environment.systemPackages = with pkgs; [
@@ -155,6 +165,25 @@
     spotify
     slack
     google-chrome
+  ];
+
+  programs.dconf.profiles.user.databases = [
+    {
+      lockAll = true;
+      settings = {
+        "org/gnome/desktop/wm/preferences" = {
+          button-layout = "close,minimize,maximize,menu:";
+        };
+        "org/gnome/settings-daemon/plugins/xsettings" = {
+          overrides = ''
+            {
+              'Gtk/ShellShowsAppMenu': <0>,
+              'Gtk/DecorationLayout': <'close,minimize,maximize,menu:'>
+            }
+          '';
+        };
+      };
+    }
   ];
 
   # Some programs need SUID wrappers, can be configured further or are
@@ -184,7 +213,7 @@
   # (e.g. man configuration.nix or on https://nixos.org/nixos/options.html).
   system.stateVersion = "26.05"; # Did you read the comment?
 
-  home-manager.users."branden" = import ../home-manager/home.nix { inherit pkgs; };
-
   home-manager.useGlobalPkgs = true;
+  home-manager.useUserPackages = true;
+  home-manager.users.branden = import "${inputs.home-config}/home.nix";
 }
